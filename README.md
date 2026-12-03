@@ -15,6 +15,7 @@ If you work with many VS Code windows at once, Windows Snap tends to lose the la
 - **Automatic.** The grid is rebuilt when a VS Code window opens, closes or is moved.
 - **Stable order.** Each window keeps its cell. A minimized window leaves its cell empty and returns to it when restored. The order survives a restart of the tool.
 - **Drag to swap.** Drop a window on another cell and the two trade places. Resizing a window by its edge snaps it back to its cell.
+- **Acts as one group.** Switching from another app to one VS Code window brings the others up behind it, like a Windows snap group.
 - **Show Desktop.** After Win+D, restoring one VS Code window brings back the whole group.
 - **A single window is left alone.** The automatic grid starts with the second VS Code window.
 - **Full screen is left alone.** A window in F11 or Zen mode is not touched.
@@ -47,7 +48,7 @@ While **Auto-organise** is on, a VS Code window dragged to another place returns
 
 ## How it works
 
-- `SetWinEventHook` reports window show, hide, destroy, minimize, restore and end of move. Events for other apps are dropped after a class-name check, and changes are applied 300 ms after the last event.
+- `SetWinEventHook` reports window show, hide, destroy, minimize, restore, end of move and foreground change. Events for other apps are dropped after a class-name check, and changes are applied 300 ms after the last event.
 - A VS Code window is a visible, unowned top-level window of class `Chrome_WidgetWin_1` that belongs to `Code.exe` or `Code - Insiders.exe`.
 - The process is per-monitor DPI aware, and positions are corrected for the invisible resize border, so cells line up without gaps.
 - Windows on other virtual desktops are ignored.

@@ -19,7 +19,7 @@ static class Program
     const string AppName = "VscodeOrganizer";
     const string SettingsKey = @"Software\VscodeOrganizer";
 
-    const uint EVENT_SYSTEM_MOVESIZEEND = 0x000B, EVENT_SYSTEM_MINIMIZESTART = 0x0016, EVENT_SYSTEM_MINIMIZEEND = 0x0017;
+    const uint EVENT_SYSTEM_FOREGROUND = 0x0003, EVENT_SYSTEM_MOVESIZEEND = 0x000B, EVENT_SYSTEM_MINIMIZESTART = 0x0016, EVENT_SYSTEM_MINIMIZEEND = 0x0017;
     const uint EVENT_OBJECT_DESTROY = 0x8001, EVENT_OBJECT_SHOW = 0x8002, EVENT_OBJECT_HIDE = 0x8003;
     const uint EVENT_OBJECT_CLOAKED = 0x8017, EVENT_OBJECT_UNCLOAKED = 0x8018;
     const int WM_HOTKEY = 0x0312, HotkeyId = 1, GWL_STYLE = -16, WS_THICKFRAME = 0x40000;
@@ -31,7 +31,8 @@ static class Program
     static int maxMain = 8;
     static string savedOrder = "";
     static readonly List<IntPtr> minimizedTogether = new List<IntPtr>();
-    static int lastMinimize;
+    static uint lastMinimize;
+    static bool codeInFront;
     static IntPtr dragged;
     static Point dropPoint;
 
@@ -111,6 +112,7 @@ static class Program
             debounce.Tick += delegate { debounce.Stop(); Tile(false); };
             var hooks = new[]
             {
+                Hook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND),
                 Hook(EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZEEND),
                 Hook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND),
                 Hook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE),
@@ -134,14 +136,25 @@ static class Program
     static void OnWinEvent(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
     {
         if (!auto || hwnd == IntPtr.Zero || idObject != 0 || idChild != 0) return;
+        if (ev == EVENT_SYSTEM_FOREGROUND)
+        {
+            // Like a snap group: coming back to one VS Code window from another app brings the rest up behind it.
+            bool wasInFront = codeInFront;
+            codeInFront = order.Contains(hwnd);
+            if (codeInFront && !wasInFront)
+                foreach (IntPtr other in order)
+                    if (other != hwnd && !IsIconic(other)) SetWindowPos(other, hwnd, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+            return;
+        }
         bool appeared = (ev == EVENT_OBJECT_SHOW || ev == EVENT_OBJECT_UNCLOAKED || ev == EVENT_SYSTEM_MINIMIZEEND) && IsCodeWindow(hwnd);
         if (!appeared && !order.Contains(hwnd)) return;
         // Show Desktop minimizes everything at once; bringing one window back brings the group back.
         if (ev == EVENT_SYSTEM_MINIMIZESTART)
         {
-            if (Environment.TickCount - lastMinimize > 1000) minimizedTogether.Clear();
+            // Event time, not arrival time: under load the callbacks can arrive late and spread out.
+            if (time - lastMinimize > 3000) minimizedTogether.Clear();
             minimizedTogether.Add(hwnd);
-            lastMinimize = Environment.TickCount;
+            lastMinimize = time;
         }
         if (ev == EVENT_SYSTEM_MINIMIZEEND && minimizedTogether.Contains(hwnd))
         {

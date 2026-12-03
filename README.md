@@ -68,3 +68,7 @@ Settings live in the registry under `HKCU\Software\VscodeOrganizer`. The start-u
 ## Uninstall
 
 Untick **Start with Windows**, choose **Exit**, delete the folder. To remove the saved settings as well, delete `HKCU\Software\VscodeOrganizer`.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
